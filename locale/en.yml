@@ -9,6 +9,8 @@ ernestdefoe-lookout-relay:
       per_minute_help: Your forum refuses anything over this, whatever Lookout sends (default 10). Most minutes it's asked nothing.
       per_day: Checks per day, at most
       per_day_help: A second limit for the whole day (default 200).
+      country: Country of this server (optional)
+      country_help: Two letters, like DE or US. Lookout shows it on incidents ("down from DE and BR"). Leave it empty to not say.
     jobs:
       title: What this forum checked
       help: The last 50 requests from Lookout that your forum answered, newest first. Refused requests are not listed; their reason is in your forum's log.

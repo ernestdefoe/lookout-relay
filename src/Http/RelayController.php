@@ -24,13 +24,12 @@ use Psr\Log\LoggerInterface;
  *
  * 🚨 Every refusal looks the same: switched off, bad signature, wrong relay id, expired (60 s),
  * replayed nonce, over the per-minute or per-day cap, or a malformed job all get the same 404
- * with the same body, after the same signature work. Nobody can probe whether a forum runs the
+ * with the same body (a body over 4 KB is refused before any work). Nobody can probe whether a forum runs the
  * relay, or why a request failed. The real reason goes to this forum's own log only.
  *
- * Outbound requests: a check fetches the one address it names (the point of the endpoint;
- * 8 s, guarded by Net\Guard, at most 2 at once). A hello also asks Cloudflare's public trace
- * page which country this server is in, at most once a day (cached). Each accepted job is kept
- * in the admin's last-50 list.
+ * The one outbound request: a check fetches the address it names (the point of the endpoint;
+ * 8 s, guarded by Net\Guard, at most 2 at once). Each accepted job is kept in the admin's
+ * last-50 list.
  */
 final class RelayController implements RequestHandlerInterface
 {
@@ -52,7 +51,8 @@ final class RelayController implements RequestHandlerInterface
         $job = $signed ? json_decode($body, true) : null;
         $why = $this->refusal($signed, $job);
         if ($why !== null || ! is_array($job)) {
-            $this->log->info('[lookout-relay] request refused: '.($why ?? 'malformed'));
+            // a refusal of a SIGNED job is worth the admin's attention; anonymous noise is debug only
+            $signed ? $this->log->info('[lookout-relay] job refused: '.($why ?? 'malformed')) : $this->log->debug('[lookout-relay] unsigned request refused: '.($why ?? 'bad signature'));
 
             return self::refused();
         }
@@ -65,17 +65,16 @@ final class RelayController implements RequestHandlerInterface
 
         $url = is_string($job['url'] ?? null) ? $job['url'] : '';
         // at most 2 fetches at once, so a burst can never tie up the forum's PHP workers
-        if ($this->count('lookout-relay:in-flight', 30) > 2) {
-            $this->cache->decrement('lookout-relay:in-flight');
-            $this->log->info('[lookout-relay] request refused: 2 checks already running');
+        $slot = $this->takeSlot();
+        if ($slot === null) {
+            $this->log->info('[lookout-relay] job refused: 2 checks already running');
 
             return self::refused();
         }
-
         try {
             $result = $this->fetcher->fetch($url, ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET');
         } finally {
-            $this->cache->decrement('lookout-relay:in-flight');
+            $this->cache->forget($slot);
         }
         $this->remember('check', strtolower((string) parse_url($url, PHP_URL_HOST)), match (true) {
             $result['error'] !== null => mb_substr($result['error'], 0, 60),
@@ -151,21 +150,27 @@ final class RelayController implements RequestHandlerInterface
         RelayJob::query()->where('id', '<=', $job->id - RelayJob::KEEP)->delete();
     }
 
-    /** This server's country, as Cloudflare sees it (cached a day; '' when it can't tell). */
+    /**
+     * One of two slots (each expires on its own after 20 s, longer than any fetch), or null when
+     * both are taken. add() is atomic on every cache store, unlike increment-then-decrement.
+     */
+    private function takeSlot(): ?string
+    {
+        foreach (['lookout-relay:slot:1', 'lookout-relay:slot:2'] as $slot) {
+            if ($this->cache->add($slot, 1, 20)) {
+                return $slot;
+            }
+        }
+
+        return null;
+    }
+
+    /** The country the admin gave for this server (optional, two letters), shown in incidents. */
     private function country(): string
     {
-        $cached = $this->cache->get('lookout-relay:country');
-        if (is_string($cached)) {
-            return $cached;
-        }
-        $c = curl_init('https://one.one.one.one/cdn-cgi/trace');
-        curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($c, CURLOPT_TIMEOUT, 3);
-        curl_setopt($c, CURLOPT_FOLLOWLOCATION, false);
-        $trace = curl_exec($c);
-        $country = is_string($trace) && preg_match('/^loc=([A-Z]{2})$/m', $trace, $m) === 1 ? $m[1] : '';
-        $this->cache->put('lookout-relay:country', $country, $country === '' ? 600 : 86400);
+        $value = $this->settings->get('ernestdefoe-lookout-relay.country');
+        $country = is_string($value) ? strtoupper(trim($value)) : '';
 
-        return $country;
+        return preg_match('/^[A-Z]{2}$/', $country) === 1 ? $country : '';
     }
 }

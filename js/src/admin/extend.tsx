@@ -45,5 +45,15 @@ export default [
       }),
       70
     )
+    .setting(
+      () => ({
+        setting: 'ernestdefoe-lookout-relay.country',
+        type: 'text',
+        placeholder: 'DE',
+        label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.country'),
+        help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.country_help'),
+      }),
+      60
+    )
     .customSetting(() => <RecentJobs />, 10),
 ];

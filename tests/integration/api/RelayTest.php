@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ErnestDefoe\LookoutRelay\Tests\integration\api;
 
 use Flarum\Testing\integration\TestCase;
-use Illuminate\Contracts\Cache\Repository as Cache;
 use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
@@ -55,7 +54,7 @@ class RelayTest extends TestCase
     #[Test]
     public function a_signed_hello_answers_with_the_country(): void
     {
-        $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
+        $this->setting('ernestdefoe-lookout-relay.country', 'de');
         $r = $this->post(['op' => 'hello']);
         $this->assertSame(200, $r->getStatusCode(), (string) $r->getBody());
         $this->assertSame(['ok' => true, 'version' => '1.0', 'country' => 'DE'], $this->json($r));
@@ -85,7 +84,7 @@ class RelayTest extends TestCase
     #[Test]
     public function a_replayed_job_is_refused(): void
     {
-        $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
+        $this->setting('ernestdefoe-lookout-relay.country', 'de');
         $job = ['op' => 'hello', 'relay' => self::ID, 'expires' => time() + 30, 'nonce' => 'aaaaaaaaaaaaaaaa'];
         $this->assertSame(200, $this->post($job)->getStatusCode());
         $this->assertRefused($this->post($job));
@@ -113,7 +112,7 @@ class RelayTest extends TestCase
     {
         $this->setting('ernestdefoe-lookout-relay.per_minute', '2');
         $this->setting('ernestdefoe-lookout-relay.per_day', '100');
-        $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
+        $this->setting('ernestdefoe-lookout-relay.country', 'de');
         $this->assertSame(200, $this->post(['op' => 'hello'])->getStatusCode());
         $this->assertSame(200, $this->post(['op' => 'hello'])->getStatusCode());
         $this->assertRefused($this->post(['op' => 'hello']));
@@ -123,7 +122,7 @@ class RelayTest extends TestCase
     public function the_daily_cap_holds_too(): void
     {
         $this->setting('ernestdefoe-lookout-relay.per_day', '1');
-        $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
+        $this->setting('ernestdefoe-lookout-relay.country', 'de');
         $this->assertSame(200, $this->post(['op' => 'hello'])->getStatusCode());
         $this->assertRefused($this->post(['op' => 'hello']));
     }

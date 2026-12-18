@@ -1,6 +1,7 @@
 import app from 'flarum/admin/app';
 import Component from 'flarum/common/Component';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import type Mithril from 'mithril';
 
 interface Job {
   id: string;
@@ -11,12 +12,18 @@ interface Job {
 export default class RecentJobs extends Component {
   jobs: Job[] | null = null;
 
-  oninit(vnode: any) {
+  oninit(vnode: Mithril.Vnode) {
     super.oninit(vnode);
-    app.request<{ data: Job[] }>({ method: 'GET', url: app.forum.attribute('apiUrl') + '/lookout-relay-jobs' }).then((res) => {
-      this.jobs = res.data;
-      m.redraw();
-    });
+    app
+      .request<{ data: Job[] }>({ method: 'GET', url: app.forum.attribute('apiUrl') + '/lookout-relay-jobs' })
+      .then((res) => {
+        this.jobs = res.data;
+        m.redraw();
+      })
+      .catch(() => {
+        this.jobs = []; // an empty list, never an endless spinner
+        m.redraw();
+      });
   }
 
   view() {

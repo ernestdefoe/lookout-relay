@@ -15,8 +15,8 @@ your forum one of those places, if you choose to.
   private, internal or reserved address, and no redirects followed.
 - **Nothing else changes.** No forum JavaScript or CSS and nothing added to your pages. One small table keeps the
   last 50 checks so you can see exactly what your forum fetched (Admin, then Lookout Relay).
-- **One more request, once a day:** when Lookout greets your forum, it asks Cloudflare's public trace page which
-  country your server is in, so incidents can say where an outage was seen.
+- **No other requests.** Your forum fetches only the addresses it's asked about. If you like, give your server's
+  country (two letters) in the settings so incidents can say where an outage was seen.
 
 A relay's answer is one vote among several: Lookout never sends or clears an alert on a relay's word alone.
 
