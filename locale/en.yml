@@ -6,4 +6,11 @@ ernestdefoe-lookout-relay:
       key: Relay key
       key_help: Paste the key from Lookout on ernestdefoe.online (Lookout, then Alerts and status page, then Community checks).
       per_minute: Checks per minute, at most
-      per_minute_help: Lookout never asks for more than this. Most minutes it asks for none.
+      per_minute_help: Your forum refuses anything over this, whatever Lookout sends (default 10). Most minutes it's asked nothing.
+      per_day: Checks per day, at most
+      per_day_help: A second limit for the whole day (default 200).
+    jobs:
+      title: What this forum checked
+      help: The last 50 requests from Lookout that your forum answered, newest first. Refused requests are not listed; their reason is in your forum's log.
+      none: Nothing yet. Lookout only asks while a watched site looks down.
+      hello: (Lookout checking this relay is reachable)

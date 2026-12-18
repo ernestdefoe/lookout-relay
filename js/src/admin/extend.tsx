@@ -1,5 +1,6 @@
 import app from 'flarum/admin/app';
 import Extend from 'flarum/common/extenders';
+import RecentJobs from './components/RecentJobs';
 
 /* Every setting. The defaults live in extend.php (Extend\Settings), not here. */
 export default [
@@ -32,5 +33,17 @@ export default [
         help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.per_minute_help'),
       }),
       80
-    ),
+    )
+    .setting(
+      () => ({
+        setting: 'ernestdefoe-lookout-relay.per_day',
+        type: 'number',
+        min: 1,
+        max: 5000,
+        label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.per_day'),
+        help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.per_day_help'),
+      }),
+      70
+    )
+    .customSetting(() => <RecentJobs />, 10),
 ];

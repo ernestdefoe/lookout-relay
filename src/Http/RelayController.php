@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ErnestDefoe\LookoutRelay\Http;
 
+use Carbon\Carbon;
+use ErnestDefoe\LookoutRelay\Model\RelayJob;
 use ErnestDefoe\LookoutRelay\Net\Fetcher;
 use ErnestDefoe\LookoutRelay\RelayKey;
 use Flarum\Settings\SettingsRepositoryInterface;
@@ -12,16 +14,21 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * POST /api/lookout-relay: Lookout asks this forum to check one site that looks down.
  *
  * A plain PSR-15 handler, not a JSON:API resource: the caller is Lookout's checker, not a
- * member; nothing is stored; and the body must be read raw, exactly as signed. Every request:
- * relay switched on, signature valid (HMAC-SHA256 with this forum's relay key), not expired
- * (60 s), never seen before (nonce), and under the per-minute cap. Otherwise 4xx and nothing is
- * fetched. The one outbound request it makes is the point of the endpoint; it is short (8 s)
- * and guarded (Net\Guard).
+ * member, and the body must be read raw, exactly as it was signed.
+ *
+ * 🚨 Every refusal looks the same: switched off, bad signature, wrong relay id, expired (60 s),
+ * replayed nonce, over the per-minute or per-day cap, or a malformed job all get the same 404
+ * with the same body, after the same signature work. Nobody can probe whether a forum runs the
+ * relay, or why a request failed. The real reason goes to this forum's own log only.
+ *
+ * The one outbound request it makes is the point of the endpoint; it is short (8 s) and
+ * guarded (Net\Guard). Each accepted job is kept in the admin's last-50 list.
  */
 final class RelayController implements RequestHandlerInterface
 {
@@ -32,60 +39,101 @@ final class RelayController implements RequestHandlerInterface
         private readonly Fetcher $fetcher,
         private readonly Cache $cache,
         private readonly SettingsRepositoryInterface $settings,
+        private readonly LoggerInterface $log,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if (! $this->key->enabled()) {
-            return $this->no(403, 'relay_off');
-        }
         $body = (string) $request->getBody();
-        if (strlen($body) > 4096 || ! $this->key->verifies($body, $request->getHeaderLine('X-Lookout-Signature'))) {
-            return $this->no(401, 'bad_signature');
-        }
-        $job = json_decode($body, true);
-        $parts = $this->key->parts();
-        if (! is_array($job) || $parts === null || ($job['relay'] ?? null) !== $parts['id']) {
-            return $this->no(401, 'bad_signature');
-        }
-        $expires = is_int($job['expires'] ?? null) ? $job['expires'] : 0;
-        $now = time();
-        if ($expires < $now || $expires > $now + 60) {
-            return $this->no(401, 'expired');
-        }
-        $nonce = is_string($job['nonce'] ?? null) ? $job['nonce'] : '';
-        if (preg_match('/^[a-f0-9]{16,64}$/', $nonce) !== 1 || ! $this->cache->add('lookout-relay:nonce:'.$nonce, 1, 120)) {
-            return $this->no(401, 'replayed');
-        }
-        if (! $this->underCap()) {
-            return $this->no(429, 'busy');
+        $signed = strlen($body) <= 4096 && $this->key->verifies($body, $request->getHeaderLine('X-Lookout-Signature'));
+        $job = $signed ? json_decode($body, true) : null;
+        $why = $this->refusal($signed, $job);
+        if ($why !== null || ! is_array($job)) {
+            $this->log->info('[lookout-relay] request refused: '.($why ?? 'malformed'));
+
+            return self::refused();
         }
 
-        $op = $job['op'] ?? null;
-        if ($op === 'hello') {
+        if ($job['op'] === 'hello') {
+            $this->remember('hello', '', 'ok');
+
             return new JsonResponse(['ok' => true, 'version' => self::VERSION, 'country' => $this->country()]);
         }
-        if ($op === 'check' && is_string($job['url'] ?? null) && strlen($job['url']) <= 2000) {
-            $method = ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET';
 
-            return new JsonResponse(['ok' => true] + $this->fetcher->fetch($job['url'], $method));
-        }
+        $url = is_string($job['url'] ?? null) ? $job['url'] : '';
+        $result = $this->fetcher->fetch($url, ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET');
+        $this->remember('check', strtolower((string) parse_url($url, PHP_URL_HOST)), match (true) {
+            $result['error'] !== null => mb_substr($result['error'], 0, 60),
+            default => $result['status'].' in '.$result['ms'].' ms',
+        });
 
-        return $this->no(422, 'bad_job');
+        return new JsonResponse(['ok' => true] + $result);
     }
 
-    /** At most `per_minute` jobs a minute (default 30), so Lookout can never lean on one forum. */
-    private function underCap(): bool
+    /** The same answer for every refusal (see the class comment). */
+    public static function refused(): JsonResponse
     {
-        $setting = $this->settings->get('ernestdefoe-lookout-relay.per_minute');
-        $cap = max(1, min(120, is_numeric($setting) ? (int) $setting : 30));
-        $bucket = 'lookout-relay:minute:'.intdiv(time(), 60);
-        $this->cache->add($bucket, 0, 120);
+        return new JsonResponse(['errors' => [['status' => '404', 'code' => 'not_found']]], 404);
+    }
 
-        $count = $this->cache->increment($bucket);
+    /** Why this request is refused, or null to do it. Checked in this order, all of them cheap. */
+    private function refusal(bool $signed, mixed $job): ?string
+    {
+        $parts = $this->key->parts();
+        $now = time();
+        $expires = is_array($job) && is_int($job['expires'] ?? null) ? $job['expires'] : 0;
+        $nonce = is_array($job) && is_string($job['nonce'] ?? null) ? $job['nonce'] : '';
+        $op = is_array($job) ? ($job['op'] ?? null) : null;
 
-        return is_int($count) && $count <= $cap;
+        return match (true) {
+            ! $this->key->enabled() => 'switched off',
+            ! $signed || $parts === null => 'bad signature',
+            ! is_array($job) || ($job['relay'] ?? null) !== $parts['id'] => 'wrong relay id',
+            $expires < $now - 60 || $expires > $now + 60 => 'expired',
+            ! in_array($op, ['hello', 'check'], true),
+            $op === 'check' && (! is_string($job['url'] ?? null) || strlen($job['url']) > 2000) => 'malformed job',
+            preg_match('/^[a-f0-9]{16,64}$/', $nonce) !== 1 || ! $this->cache->add('lookout-relay:nonce:'.$nonce, 1, 180) => 'replayed',
+            ! $this->underCaps() => 'over the cap',
+            default => null,
+        };
+    }
+
+    /** At most per_minute (default 10) and per_day (default 200) jobs, whatever Lookout sends. */
+    private function underCaps(): bool
+    {
+        $minute = $this->cap('ernestdefoe-lookout-relay.per_minute', 10, 120);
+        $day = $this->cap('ernestdefoe-lookout-relay.per_day', 200, 5000);
+
+        return $this->count('lookout-relay:minute:'.intdiv(time(), 60), 120) <= $minute
+            && $this->count('lookout-relay:day:'.gmdate('Ymd'), 172800) <= $day;
+    }
+
+    private function cap(string $key, int $default, int $max): int
+    {
+        $value = $this->settings->get($key);
+
+        return max(1, min($max, is_numeric($value) ? (int) $value : $default));
+    }
+
+    private function count(string $bucket, int $ttl): int
+    {
+        $this->cache->add($bucket, 0, $ttl);
+        $n = $this->cache->increment($bucket);
+
+        return is_int($n) ? $n : PHP_INT_MAX;
+    }
+
+    /** Keep the job for the admin's list, and only the last 50. */
+    private function remember(string $op, string $host, string $result): void
+    {
+        $job = new RelayJob();
+        $job->op = $op;
+        $job->host = mb_substr($host, 0, 255);
+        $job->result = $result;
+        $job->created_at = Carbon::now();
+        $job->save();
+        RelayJob::query()->where('id', '<=', $job->id - RelayJob::KEEP)->delete();
     }
 
     /** This server's country, as Cloudflare sees it (cached a day; '' when it can't tell). */
@@ -104,10 +152,5 @@ final class RelayController implements RequestHandlerInterface
         $this->cache->put('lookout-relay:country', $country, $country === '' ? 600 : 86400);
 
         return $country;
-    }
-
-    private function no(int $status, string $error): JsonResponse
-    {
-        return new JsonResponse(['ok' => false, 'error' => $error], $status);
     }
 }

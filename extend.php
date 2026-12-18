@@ -7,20 +7,24 @@ declare(strict_types=1);
  * ernestdefoe.online) confirm that another site is really down, from a second place.
  *
  * Off until the admin switches it on and pastes a relay key from Lookout. Then Lookout may POST
- * a signed job to /api/lookout-relay; nothing else changes on the forum: no forum JavaScript,
- * no CSS, no tables, nothing added to normal pages.
+ * a signed job to /api/lookout-relay; nothing else changes on the forum: no forum JavaScript
+ * or CSS and nothing added to normal pages; one small table keeps the last 50 jobs for the admin.
  *
  * String literals only below, never one of our class constants read at load time.
  */
 
+use ErnestDefoe\LookoutRelay\Api\RelayJobResource;
 use ErnestDefoe\LookoutRelay\Http\RelayController;
 use Flarum\Extend;
 
 return [
     (new Extend\Frontend('admin'))
-        ->js(__DIR__.'/js/dist/admin.js'),
+        ->js(__DIR__.'/js/dist/admin.js')
+        ->css(__DIR__.'/less/admin.less'),
 
     new Extend\Locales(__DIR__.'/locale'),
+
+    new Extend\ApiResource(RelayJobResource::class),
 
     (new Extend\Routes('api'))
         ->post('/lookout-relay', 'lookout-relay.job', RelayController::class),
@@ -31,5 +35,6 @@ return [
 
     (new Extend\Settings())
         ->default('ernestdefoe-lookout-relay.enabled', false)
-        ->default('ernestdefoe-lookout-relay.per_minute', 30),
+        ->default('ernestdefoe-lookout-relay.per_minute', 10)
+        ->default('ernestdefoe-lookout-relay.per_day', 200),
 ];

@@ -45,6 +45,13 @@ class RelayTest extends TestCase
         return json_decode((string) $r->getBody(), true) ?? [];
     }
 
+    /** Every refusal is the same 404, so a relay can't be probed. */
+    private function assertRefused(ResponseInterface $r): void
+    {
+        $this->assertSame(404, $r->getStatusCode());
+        $this->assertSame('{"errors":[{"status":"404","code":"not_found"}]}', (string) $r->getBody());
+    }
+
     #[Test]
     public function a_signed_hello_answers_with_the_country(): void
     {
@@ -57,21 +64,22 @@ class RelayTest extends TestCase
     #[Test]
     public function an_unsigned_or_wrongly_signed_job_is_refused(): void
     {
-        $this->assertSame(401, $this->post(['op' => 'hello'], null)->getStatusCode());
-        $this->assertSame(401, $this->post(['op' => 'hello'], 'not-the-secret')->getStatusCode());
+        $this->assertRefused($this->post(['op' => 'hello'], null));
+        $this->assertRefused($this->post(['op' => 'hello'], 'not-the-secret'));
     }
 
     #[Test]
     public function a_job_for_another_relay_id_is_refused(): void
     {
-        $this->assertSame(401, $this->post(['op' => 'hello', 'relay' => 'someone99'])->getStatusCode());
+        $this->assertRefused($this->post(['op' => 'hello', 'relay' => 'someone99']));
     }
 
     #[Test]
     public function an_expired_or_far_future_job_is_refused(): void
     {
-        $this->assertSame('expired', $this->json($this->post(['op' => 'hello', 'expires' => time() - 1]))['error']);
-        $this->assertSame('expired', $this->json($this->post(['op' => 'hello', 'expires' => time() + 3600]))['error']);
+        $this->assertRefused($this->post(['op' => 'hello', 'expires' => time() - 120]));
+        $this->assertRefused($this->post(['op' => 'hello', 'expires' => time() + 3600]));
+        $this->assertSame(200, $this->post(['op' => 'hello', 'expires' => time() - 30])->getStatusCode(), '60 s of clock skew is allowed');
     }
 
     #[Test]
@@ -80,14 +88,14 @@ class RelayTest extends TestCase
         $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
         $job = ['op' => 'hello', 'relay' => self::ID, 'expires' => time() + 30, 'nonce' => 'aaaaaaaaaaaaaaaa'];
         $this->assertSame(200, $this->post($job)->getStatusCode());
-        $this->assertSame('replayed', $this->json($this->post($job))['error']);
+        $this->assertRefused($this->post($job));
     }
 
     #[Test]
     public function a_switched_off_relay_does_nothing(): void
     {
         $this->setting('ernestdefoe-lookout-relay.enabled', '0');
-        $this->assertSame(403, $this->post(['op' => 'hello'])->getStatusCode());
+        $this->assertRefused($this->post(['op' => 'hello']));
     }
 
     #[Test]
@@ -104,9 +112,36 @@ class RelayTest extends TestCase
     public function the_per_minute_cap_holds(): void
     {
         $this->setting('ernestdefoe-lookout-relay.per_minute', '2');
+        $this->setting('ernestdefoe-lookout-relay.per_day', '100');
         $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
         $this->assertSame(200, $this->post(['op' => 'hello'])->getStatusCode());
         $this->assertSame(200, $this->post(['op' => 'hello'])->getStatusCode());
-        $this->assertSame(429, $this->post(['op' => 'hello'])->getStatusCode());
+        $this->assertRefused($this->post(['op' => 'hello']));
+    }
+
+    #[Test]
+    public function the_daily_cap_holds_too(): void
+    {
+        $this->setting('ernestdefoe-lookout-relay.per_day', '1');
+        $this->app()->getContainer()->make(Cache::class)->put('lookout-relay:country', 'DE', 60);
+        $this->assertSame(200, $this->post(['op' => 'hello'])->getStatusCode());
+        $this->assertRefused($this->post(['op' => 'hello']));
+    }
+
+    #[Test]
+    public function the_admin_sees_what_was_checked_and_only_the_last_50(): void
+    {
+        $this->setting('ernestdefoe-lookout-relay.per_minute', '120');
+        $this->setting('ernestdefoe-lookout-relay.per_day', '1000');
+        for ($i = 0; $i < 52; $i++) {
+            $this->post(['op' => 'check', 'url' => "http://10.0.0.$i/"]);
+        }
+        $this->assertSame(50, $this->database()->table('lookout_relay_jobs')->count());
+        $r = $this->send($this->request('GET', '/api/lookout-relay-jobs', ['authenticatedAs' => 1]));
+        $this->assertSame(200, $r->getStatusCode());
+        $first = $this->json($r)['data'][0]['attributes'];
+        $this->assertSame('10.0.0.51', $first['host'], 'newest first');
+        $this->assertStringStartsWith('refused:', $first['result']);
+        $this->assertContains($this->send($this->request('GET', '/api/lookout-relay-jobs'))->getStatusCode(), [401, 403], 'admins only');
     }
 }

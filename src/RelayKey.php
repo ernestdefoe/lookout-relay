@@ -37,8 +37,10 @@ final class RelayKey
     public function verifies(string $body, string $signature): bool
     {
         $parts = $this->parts();
+        // The HMAC is always computed, key or not, so a missing key takes as long as a wrong one.
+        $expected = hash_hmac('sha256', $body, $parts['secret'] ?? 'lookout-relay-no-key-configured');
+        $matches = hash_equals($expected, strtolower(str_pad($signature, 64, '0')));
 
-        return $parts !== null && $signature !== ''
-            && hash_equals(hash_hmac('sha256', $body, $parts['secret']), strtolower($signature));
+        return $parts !== null && $signature !== '' && $matches;
     }
 }

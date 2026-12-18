@@ -1,0 +1,49 @@
+import app from 'flarum/admin/app';
+import Component from 'flarum/common/Component';
+import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+
+const t = (k: string, p?: any) => app.translator.trans('ernestdefoe-lookout-relay.admin.jobs.' + k, p);
+
+interface Job {
+  id: string;
+  attributes: { op: string; host: string; result: string; createdAt: string };
+}
+
+/** What this forum fetched for Lookout: the last 50 jobs, newest first. */
+export default class RecentJobs extends Component {
+  jobs: Job[] | null = null;
+
+  oninit(vnode: any) {
+    super.oninit(vnode);
+    app.request<{ data: Job[] }>({ method: 'GET', url: app.forum.attribute('apiUrl') + '/lookout-relay-jobs' }).then((res) => {
+      this.jobs = res.data;
+      m.redraw();
+    });
+  }
+
+  view() {
+    return (
+      <div className="Form-group LookoutRelay-jobs">
+        <label>{t('title')}</label>
+        <p className="helpText">{t('help')}</p>
+        {this.jobs === null ? (
+          <LoadingIndicator size="small" display="inline" />
+        ) : this.jobs.length === 0 ? (
+          <p className="helpText">{t('none')}</p>
+        ) : (
+          <table className="LookoutRelay-table">
+            <tbody>
+              {this.jobs.map((j) => (
+                <tr key={j.id}>
+                  <td>{new Date(j.attributes.createdAt).toLocaleString()}</td>
+                  <td>{j.attributes.op === 'hello' ? t('hello') : j.attributes.host}</td>
+                  <td>{j.attributes.result}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    );
+  }
+}
