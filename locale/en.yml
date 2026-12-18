@@ -1,23 +1,9 @@
 ernestdefoe-lookout-relay:
   admin:
-    permissions:
-      create: Add items
     settings:
-      title_max_length: Longest item title
-      title_max_length_help: The most characters a member can use in an item's title (up to 200).
-
-  forum:
-    items:
-      title: Items
-      empty: No items yet.
-      add_placeholder: Add an item
-      add_button: Add
-      delete_button: Delete
-      delete_confirmation: Delete this item? This can't be undone.
-      load_more: Load more
-      by: "by {name}"
-    nav:
-      items: Items
-    notifications:
-      item_created: "{name} added an item"
-      item_created_preference: Someone adds an item
+      enabled: Help check other forums
+      enabled_help: When a site watched by Lookout looks down, Lookout may ask this forum to check it once from here. Your forum only ever checks the one address it's asked about, and only public websites.
+      key: Relay key
+      key_help: Paste the key from Lookout on ernestdefoe.online (Lookout, then Alerts and status page, then Community checks).
+      per_minute: Checks per minute, at most
+      per_minute_help: Lookout never asks for more than this. Most minutes it asks for none.

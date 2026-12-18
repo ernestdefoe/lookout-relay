@@ -1,9 +1,12 @@
 {
     "name": "ernestdefoe/lookout-relay",
-    "description": "Lookout-Relay for Flarum 2.",
+    "description": "Lookout community checks: let your Flarum forum help confirm that other forums are really down.",
     "keywords": [
         "flarum",
-        "flarum-extension"
+        "flarum-extension",
+        "uptime",
+        "monitoring",
+        "lookout"
     ],
     "type": "flarum-extension",
     "license": "MIT",
@@ -48,11 +51,11 @@
     },
     "extra": {
         "flarum-extension": {
-            "title": "Lookout-Relay",
+            "title": "Lookout Relay",
             "category": "feature",
             "icon": {
-                "name": "fas fa-cube",
-                "backgroundColor": "#4d698e",
+                "name": "fas fa-tower-broadcast",
+                "backgroundColor": "#4f46e5",
                 "color": "#ffffff"
             },
             "optional-dependencies": []

@@ -1,27 +1,36 @@
 import app from 'flarum/admin/app';
 import Extend from 'flarum/common/extenders';
 
-/* Every setting and permission. The defaults live in extend.php (Extend\Settings), not here. */
+/* Every setting. The defaults live in extend.php (Extend\Settings), not here. */
 export default [
   new Extend.Admin()
     .setting(
       () => ({
-        setting: 'ernestdefoe-lookout-relay.title_max_length',
-        type: 'number',
-        min: 1,
-        max: 200,
-        label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.title_max_length'),
-        help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.title_max_length_help'),
+        setting: 'ernestdefoe-lookout-relay.enabled',
+        type: 'boolean',
+        label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.enabled'),
+        help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.enabled_help'),
       }),
       100
     )
-    .permission(
+    .setting(
       () => ({
-        permission: 'ernestdefoe-lookout-relay.create',
-        icon: 'fas fa-cube',
-        label: app.translator.trans('ernestdefoe-lookout-relay.admin.permissions.create'),
+        setting: 'ernestdefoe-lookout-relay.key',
+        type: 'password',
+        label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.key'),
+        help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.key_help'),
       }),
-      'start',
-      50
+      90
+    )
+    .setting(
+      () => ({
+        setting: 'ernestdefoe-lookout-relay.per_minute',
+        type: 'number',
+        min: 1,
+        max: 120,
+        label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.per_minute'),
+        help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.per_minute_help'),
+      }),
+      80
     ),
 ];

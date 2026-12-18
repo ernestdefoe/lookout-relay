@@ -1,4 +1,4 @@
-# Lookout-Relay (ernestdefoe/lookout-relay)
+# Lookout Relay (ernestdefoe/lookout-relay)
 
 Flarum 2 extension, id `ernestdefoe-lookout-relay`, namespace `ErnestDefoe\LookoutRelay\`.
 Keep that exact case (capital D) in every psr-4 prefix and `namespace` line: listeners, container bindings and
@@ -6,7 +6,14 @@ Composer prefixes match class names letter for letter, and the CI's standards jo
 
 ## What this extension is
 
-_Fill this in: what it does, for whom, and the decisions behind it._
+Lookout's community checks (plan: CC notes `uptime-monitor/COMMUNITY-CHECKS.md`). A volunteer forum, once its
+admin switches it on and pastes a relay key from Lookout, answers signed jobs at `POST /api/lookout-relay`:
+`hello` (version + its country) and `check` (fetch one URL once). Lookout only asks while a site looks down.
+
+- Never weaken `Net\Guard` (same rules as lookout-checker's TargetGuard) or the checks in `Http\RelayController`
+  (signature over the raw body, relay id, 60 s expiry, nonce, per-minute cap). Each has a test.
+- No forum JS/CSS, no tables, no models: nothing may be added to normal page loads.
+- Signing on Lookout's side: lookout-checker `src/Health/RelayConfirmer.php` (same body bytes, HMAC-SHA256).
 
 It was generated from `ernestdefoe/flarum-extension-template`. The example **Item** (model, JSON:API
 resource `lookout-relay-items`, policy, migration, `/items` page, admin setting, permission,
