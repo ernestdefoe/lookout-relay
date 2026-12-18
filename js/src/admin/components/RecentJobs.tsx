@@ -2,8 +2,6 @@ import app from 'flarum/admin/app';
 import Component from 'flarum/common/Component';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 
-const t = (k: string, p?: any) => app.translator.trans('ernestdefoe-lookout-relay.admin.jobs.' + k, p);
-
 interface Job {
   id: string;
   attributes: { op: string; host: string; result: string; createdAt: string };
@@ -24,19 +22,19 @@ export default class RecentJobs extends Component {
   view() {
     return (
       <div className="Form-group LookoutRelay-jobs">
-        <label>{t('title')}</label>
-        <p className="helpText">{t('help')}</p>
+        <label>{app.translator.trans('ernestdefoe-lookout-relay.admin.jobs.title')}</label>
+        <p className="helpText">{app.translator.trans('ernestdefoe-lookout-relay.admin.jobs.help')}</p>
         {this.jobs === null ? (
           <LoadingIndicator size="small" display="inline" />
         ) : this.jobs.length === 0 ? (
-          <p className="helpText">{t('none')}</p>
+          <p className="helpText">{app.translator.trans('ernestdefoe-lookout-relay.admin.jobs.none')}</p>
         ) : (
           <table className="LookoutRelay-table">
             <tbody>
               {this.jobs.map((j) => (
                 <tr key={j.id}>
                   <td>{new Date(j.attributes.createdAt).toLocaleString()}</td>
-                  <td>{j.attributes.op === 'hello' ? t('hello') : j.attributes.host}</td>
+                  <td>{j.attributes.op === 'hello' ? app.translator.trans('ernestdefoe-lookout-relay.admin.jobs.hello') : j.attributes.host}</td>
                   <td>{j.attributes.result}</td>
                 </tr>
               ))}
