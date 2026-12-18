@@ -40,6 +40,7 @@ final class Fetcher
             ))],
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_PROXY => '', // never an environment proxy: it would bypass the pinned addresses
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT => 8,
             CURLOPT_USERAGENT => self::UA,

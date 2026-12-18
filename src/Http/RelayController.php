@@ -27,8 +27,10 @@ use Psr\Log\LoggerInterface;
  * with the same body, after the same signature work. Nobody can probe whether a forum runs the
  * relay, or why a request failed. The real reason goes to this forum's own log only.
  *
- * The one outbound request it makes is the point of the endpoint; it is short (8 s) and
- * guarded (Net\Guard). Each accepted job is kept in the admin's last-50 list.
+ * Outbound requests: a check fetches the one address it names (the point of the endpoint;
+ * 8 s, guarded by Net\Guard, at most 2 at once). A hello also asks Cloudflare's public trace
+ * page which country this server is in, at most once a day (cached). Each accepted job is kept
+ * in the admin's last-50 list.
  */
 final class RelayController implements RequestHandlerInterface
 {
@@ -62,7 +64,18 @@ final class RelayController implements RequestHandlerInterface
         }
 
         $url = is_string($job['url'] ?? null) ? $job['url'] : '';
-        $result = $this->fetcher->fetch($url, ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET');
+        // at most 2 fetches at once, so a burst can never tie up the forum's PHP workers
+        if ($this->count('lookout-relay:in-flight', 30) > 2) {
+            $this->cache->decrement('lookout-relay:in-flight');
+            $this->log->info('[lookout-relay] request refused: 2 checks already running');
+
+            return self::refused();
+        }
+        try {
+            $result = $this->fetcher->fetch($url, ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET');
+        } finally {
+            $this->cache->decrement('lookout-relay:in-flight');
+        }
         $this->remember('check', strtolower((string) parse_url($url, PHP_URL_HOST)), match (true) {
             $result['error'] !== null => mb_substr($result['error'], 0, 60),
             default => $result['status'].' in '.$result['ms'].' ms',
@@ -102,18 +115,19 @@ final class RelayController implements RequestHandlerInterface
     /** At most per_minute (default 10) and per_day (default 200) jobs, whatever Lookout sends. */
     private function underCaps(): bool
     {
-        $minute = $this->cap('ernestdefoe-lookout-relay.per_minute', 10, 120);
-        $day = $this->cap('ernestdefoe-lookout-relay.per_day', 200, 5000);
+        $minute = $this->cap('ernestdefoe-lookout-relay.per_minute', 60);
+        $day = $this->cap('ernestdefoe-lookout-relay.per_day', 2000);
 
         return $this->count('lookout-relay:minute:'.intdiv(time(), 60), 120) <= $minute
             && $this->count('lookout-relay:day:'.gmdate('Ymd'), 172800) <= $day;
     }
 
-    private function cap(string $key, int $default, int $max): int
+    /** The admin's cap (defaults in extend.php), kept between 1 and $max. */
+    private function cap(string $key, int $max): int
     {
         $value = $this->settings->get($key);
 
-        return max(1, min($max, is_numeric($value) ? (int) $value : $default));
+        return max(1, min($max, is_numeric($value) ? (int) $value : 1));
     }
 
     private function count(string $bucket, int $ttl): int

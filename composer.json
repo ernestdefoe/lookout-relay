@@ -25,6 +25,7 @@
     ],
     "require": {
         "php": "^8.3",
+        "ext-curl": "*",
         "flarum/core": "^2.0"
     },
     "require-dev": {

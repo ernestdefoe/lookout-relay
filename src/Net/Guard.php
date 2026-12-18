@@ -18,7 +18,8 @@ final class Guard
         '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16',
         '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16',
         '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
-        '::/128', '::1/128', '100::/64', '2001:db8::/32', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
+        '::/96', '::/128', '::1/128', '64:ff9b:1::/48', '100::/64', '2001::/32', '2001:db8::/32',
+        'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
     ];
 
     /** IPv6 ranges that carry an IPv4 address, and where it starts. */
@@ -56,8 +57,13 @@ final class Guard
         if ($port !== 80 && $port !== 443) {
             throw new Refused('only ports 80 and 443');
         }
-        $host = strtolower(rtrim(trim($parts['host'], '[]'), '.'));
-        if ($host === '' || $host === 'localhost' || str_ends_with($host, '.localhost')
+        $host = strtolower(trim($parts['host'], '[]'));
+        // 🚨 Strict names only: curl connects to the URL's OWN host, so "site.example." (trailing
+        // dot) or an escaped name would skip the pinned address and be resolved by curl itself.
+        if (! str_contains($host, ':') && preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/', $host) !== 1) {
+            throw new Refused('not a valid host name');
+        }
+        if ($host === 'localhost' || str_ends_with($host, '.localhost')
             || str_ends_with($host, '.local') || str_ends_with($host, '.internal') || ! str_contains($host, '.') && ! str_contains($host, ':')) {
             throw new Refused('local names are not allowed');
         }

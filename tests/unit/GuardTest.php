@@ -44,6 +44,12 @@ class GuardTest extends TestCase
         yield '6to4 private' => ['http://[2002:a00:1::]/', []];
         yield 'metadata' => ['http://169.254.169.254/', []];
         yield 'CGNAT' => ['http://100.64.0.1/', []];
+        yield 'trailing dot (pin bypass)' => ['http://example.com./', []];
+        yield 'escaped dot' => ['http://example.com%2e/', []];
+        yield 'double dot' => ['http://example..com/', []];
+        yield 'IPv4-compatible v6' => ['http://[::7f00:1]/', []];
+        yield 'Teredo' => ['http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/', []];
+        yield 'local NAT64' => ['http://[64:ff9b:1::a00:1]/', []];
         yield 'one private record among public' => ['https://mixed.example.com/', ['mixed.example.com' => ['93.184.216.34', '192.168.1.5']]];
     }
 
