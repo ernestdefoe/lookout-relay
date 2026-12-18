@@ -1,0 +1,13 @@
+// Grid: columns at least --kit-min wide (220px by default) that fold to one on a phone. min(…, 100%)
+// keeps a column from being wider than the screen.
+.grid(@p) {
+  .@{p}-Grid {
+    display: grid;
+    gap: var(--kit-gap, 16px);
+    grid-template-columns: repeat(auto-fill, minmax(~"min(var(--kit-min, 220px), 100%)", 1fr));
+
+    > * {
+      min-width: 0;
+    }
+  }
+}

@@ -1,0 +1,94 @@
+// Card. Needs base.less. Never sets overflow: hidden on the card, so a Dropdown inside stays visible;
+// only the media box clips.
+.card(@p) {
+  .@{p}-Card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px;
+    color: var(--text-color);
+    background: var(--body-bg);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--control-bg);
+    border-radius: calc(var(--border-radius) * 2);
+  }
+
+  .@{p}-Card-media {
+    margin: -16px -16px 0;
+    overflow: hidden;
+    border-radius: calc(var(--border-radius) * 2) calc(var(--border-radius) * 2) 0 0;
+
+    img,
+    video,
+    iframe {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  .@{p}-Card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+
+  .@{p}-Card-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  html:not(#x-hi) .@{p}-Card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--heading-color, var(--text-color));
+    overflow-wrap: anywhere;
+
+    a {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .@{p}-Card-icon {
+    margin-inline-end: 6px;
+    color: var(--muted-color);
+  }
+
+  .@{p}-Card-meta {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted-color);
+  }
+
+  .@{p}-Card-actions {
+    flex: none;
+    display: flex;
+    gap: 4px;
+  }
+
+  .@{p}-Card-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .@{p}-Card-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top-width: 1px;
+    border-top-style: solid;
+    border-top-color: var(--control-bg);
+    font-size: 13px;
+    color: var(--muted-color);
+  }
+}

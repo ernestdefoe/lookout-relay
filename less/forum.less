@@ -1,0 +1,40 @@
+// The UI kit (README, "UI kit"): import the pieces this extension uses INSIDE its own namespace, then
+// call them with its prefix (the same name as js/src/common/kit/prefix.ts). Kit files hold only mixins,
+// and Flarum compiles every extension's LESS in one parse, so a namespace of our own is what keeps two
+// extensions' copies of the kit from colliding. Pieces that use the shared helpers (pill, stat, toolbar,
+// tabs, form, pin, chip) also need the kit's base file imported here: bin/kit check says when.
+#edkit-LookoutRelay {
+  @import "kit/empty";
+  @import "kit/list";
+}
+
+& {
+  #edkit-LookoutRelay > .empty(LookoutRelay);
+  #edkit-LookoutRelay > .list(LookoutRelay);
+}
+
+// Every colour comes from Flarum 2's CSS properties, so themes, dark mode and a coloured header
+// carry over. Link-like text is prefixed with html:not(#x-hi) to beat themes that recolour links.
+.ItemsPage {
+  color: var(--text-color);
+
+  &-heading {
+    color: var(--heading-color, var(--text-color));
+    margin: 0 0 16px;
+  }
+
+  &-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+
+    .FormControl {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  html:not(#x-hi) &-delete {
+    color: var(--muted-color);
+  }
+}

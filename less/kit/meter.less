@@ -1,0 +1,46 @@
+// Meter: a labelled progress bar. The fill is core's primary-button colour.
+.meter(@p) {
+  .@{p}-Meter {
+    min-width: 0;
+    color: var(--text-color);
+  }
+
+  .@{p}-Meter-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+
+  .@{p}-Meter-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .@{p}-Meter-value {
+    flex: none;
+    color: var(--muted-color);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .@{p}-Meter-track {
+    height: 8px;
+    overflow: hidden;
+    background: var(--control-bg);
+    border-radius: 999px;
+  }
+
+  .@{p}-Meter-fill {
+    height: 100%;
+    background: var(--button-primary-bg, var(--primary-color));
+    border-radius: inherit;
+    transition: width 0.3s ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
