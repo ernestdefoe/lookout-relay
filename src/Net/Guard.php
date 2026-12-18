@@ -36,7 +36,8 @@ final class Guard
     /**
      * @return array{host: string, port: int, ips: list<string>}
      *
-     * @throws Refused
+     * @throws Refused    the address is not one this forum will fetch
+     * @throws Unresolved the name has no address from here (a DNS outage counts as down)
      */
     public function check(string $url): array
     {
@@ -68,7 +69,7 @@ final class Guard
         }
         $ips = ($this->resolve)($host);
         if ($ips === []) {
-            throw new Refused('the name does not resolve');
+            throw new Unresolved('the name does not resolve');
         }
         foreach ($ips as $ip) {
             if (! self::isPublic($ip)) {

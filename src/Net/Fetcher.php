@@ -25,6 +25,8 @@ final class Fetcher
             $target = $this->guard->check($url);
         } catch (Refused $e) {
             return ['status' => 0, 'ms' => 0, 'error' => 'refused: '.$e->getMessage()];
+        } catch (Unresolved $e) {
+            return ['status' => 0, 'ms' => 0, 'error' => 'dns: '.$e->getMessage()];
         }
 
         $read = 0;

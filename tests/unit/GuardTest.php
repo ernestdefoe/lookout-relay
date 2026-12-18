@@ -6,6 +6,7 @@ namespace ErnestDefoe\LookoutRelay\Tests\unit;
 
 use ErnestDefoe\LookoutRelay\Net\Guard;
 use ErnestDefoe\LookoutRelay\Net\Refused;
+use ErnestDefoe\LookoutRelay\Net\Unresolved;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +45,6 @@ class GuardTest extends TestCase
         yield 'metadata' => ['http://169.254.169.254/', []];
         yield 'CGNAT' => ['http://100.64.0.1/', []];
         yield 'one private record among public' => ['https://mixed.example.com/', ['mixed.example.com' => ['93.184.216.34', '192.168.1.5']]];
-        yield 'does not resolve' => ['https://nowhere.example.com/', []];
     }
 
     /** @param array<string, list<string>> $dns */
@@ -54,5 +54,12 @@ class GuardTest extends TestCase
     {
         $this->expectException(Refused::class);
         $this->guard($dns)->check($url);
+    }
+
+    #[Test]
+    public function a_name_that_does_not_resolve_is_an_answer_not_a_refusal(): void
+    {
+        $this->expectException(Unresolved::class);
+        $this->guard()->check('https://nowhere.example.com/');
     }
 }
