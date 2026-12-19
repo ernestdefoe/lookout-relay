@@ -14,7 +14,8 @@ your forum one of those places, if you choose to.
   can't be replayed. Your forum then fetches that one address once: http or https on ports 80 and 443, never a
   private, internal or reserved address, and no redirects followed.
 - **Nothing else changes.** No forum JavaScript or CSS and nothing added to your pages. One small table keeps the
-  last 50 checks so you can see exactly what your forum fetched (Admin, then Lookout Relay).
+  last 50 checks so you can see exactly what your forum fetched (Admin, then Lookout Relay). A daily
+  `lookout-relay:prune` trims it, so keep Flarum's scheduler running (the usual `php flarum schedule:run` cron).
 - **No other requests.** Your forum fetches only the addresses it's asked about. If you like, give your server's
   country (two letters) in the settings so incidents can say where an outage was seen.
 

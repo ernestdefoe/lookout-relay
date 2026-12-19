@@ -156,9 +156,9 @@ final class RelayController implements RequestHandlerInterface
 
     /**
      * One of two slots, held by this request's token, or null when both are taken. add() is atomic
-     * on every cache store. A slot expires on its own after 60 s, longer than the worst check (DNS
-     * at most two lookups, the A one cut short when slow; then 8 s of fetch), so a dead worker
-     * never blocks it for long.
+     * on every cache store. A slot expires on its own after 60 s, longer than the worst check (the
+     * A lookup, then AAAA only when A answered within 2 s; then at most 8 s of fetch), so a dead
+     * worker never blocks it for long.
      */
     private function takeSlot(string $token): ?string
     {
