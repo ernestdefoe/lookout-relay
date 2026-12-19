@@ -14,8 +14,10 @@ declare(strict_types=1);
  */
 
 use ErnestDefoe\LookoutRelay\Api\RelayJobResource;
+use ErnestDefoe\LookoutRelay\Console\PruneJobsCommand;
 use ErnestDefoe\LookoutRelay\Http\RelayController;
 use Flarum\Extend;
+use Illuminate\Console\Scheduling\Event;
 
 return [
     (new Extend\Frontend('admin'))
@@ -32,6 +34,13 @@ return [
     // Lookout's checker has no session or CSRF token: the HMAC signature is what authenticates it.
     (new Extend\Csrf())
         ->exemptRoute('lookout-relay.job'),
+
+    // keeps the admin's list to the last 50 jobs, outside any request
+    (new Extend\Console())
+        ->command(PruneJobsCommand::class)
+        ->schedule(PruneJobsCommand::class, function (Event $event): void {
+            $event->daily();
+        }),
 
     (new Extend\Settings())
         ->default('ernestdefoe-lookout-relay.enabled', false)

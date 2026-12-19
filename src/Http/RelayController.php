@@ -28,8 +28,8 @@ use Psr\Log\LoggerInterface;
  * relay, or why a request failed. The real reason goes to this forum's own log only.
  *
  * The one outbound request: a check fetches the address it names (the point of the endpoint;
- * 8 s, guarded by Net\Guard, at most 2 at once). Each accepted job is kept in the admin's
- * last-50 list.
+ * 8 s, guarded by Net\Guard, at most 2 at once). Each accepted job is kept for the admin's
+ * list; the daily lookout-relay:prune keeps the last 50.
  */
 final class RelayController implements RequestHandlerInterface
 {
@@ -65,7 +65,8 @@ final class RelayController implements RequestHandlerInterface
 
         $url = is_string($job['url'] ?? null) ? $job['url'] : '';
         // at most 2 fetches at once, so a burst can never tie up the forum's PHP workers
-        $slot = $this->takeSlot();
+        $token = bin2hex(random_bytes(8));
+        $slot = $this->takeSlot($token);
         if ($slot === null) {
             $this->log->info('[lookout-relay] job refused: 2 checks already running');
 
@@ -75,7 +76,10 @@ final class RelayController implements RequestHandlerInterface
         try {
             $result = $this->fetcher->fetch($url, ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET');
         } finally {
-            $this->cache->forget($slot);
+            // free it only if it is still ours: had it expired, another check may hold it by now
+            if ($this->cache->get($slot) === $token) {
+                $this->cache->forget($slot);
+            }
         }
         $this->remember('check', strtolower((string) parse_url($url, PHP_URL_HOST)), match (true) {
             $result['error'] !== null => mb_substr($result['error'], 0, 60),
@@ -139,7 +143,7 @@ final class RelayController implements RequestHandlerInterface
         return is_int($n) ? $n : PHP_INT_MAX;
     }
 
-    /** Keep the job for the admin's list, and only the last 50. */
+    /** Keep the job for the admin's list. */
     private function remember(string $op, string $host, string $result): void
     {
         $job = new RelayJob();
@@ -147,18 +151,19 @@ final class RelayController implements RequestHandlerInterface
         $job->host = mb_substr($host, 0, 255);
         $job->result = $result;
         $job->created_at = Carbon::now();
-        $job->save();
-        RelayJob::query()->where('id', '<=', $job->id - RelayJob::KEEP)->delete();
+        $job->save(); // the daily lookout-relay:prune keeps the last 50
     }
 
     /**
-     * One of two slots (each expires on its own after 20 s, longer than any fetch), or null when
-     * both are taken. add() is atomic on every cache store, unlike increment-then-decrement.
+     * One of two slots, held by this request's token, or null when both are taken. add() is atomic
+     * on every cache store. A slot expires on its own after 60 s, longer than the worst check (DNS
+     * at most two lookups, the A one cut short when slow; then 8 s of fetch), so a dead worker
+     * never blocks it for long.
      */
-    private function takeSlot(): ?string
+    private function takeSlot(string $token): ?string
     {
         foreach (['lookout-relay:slot:1', 'lookout-relay:slot:2'] as $slot) {
-            if ($this->cache->add($slot, 1, 20)) {
+            if ($this->cache->add($slot, $token, 60)) {
                 return $slot;
             }
         }

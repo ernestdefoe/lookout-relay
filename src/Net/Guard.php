@@ -22,6 +22,9 @@ final class Guard
         'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
     ];
 
+    /** Seconds an A lookup may take before AAAA is skipped. */
+    private const SLOW_DNS = 2.0;
+
     /** IPv6 ranges that carry an IPv4 address, and where it starts. */
     private const EMBEDS_V4 = [['::ffff:0:0/96', 12], ['64:ff9b::/96', 12], ['2002::/16', 2]];
 
@@ -126,14 +129,23 @@ final class Guard
         return true;
     }
 
-    /** @return list<string> */
+    /**
+     * A then AAAA. When the A lookup was slow (the resolver is struggling), AAAA is skipped, so a
+     * check never waits on two slow lookups: the A answer, or none, decides.
+     *
+     * @return list<string>
+     */
     private static function systemResolve(string $host): array
     {
         if (@inet_pton($host) !== false) {
             return [$host];
         }
         $ips = [];
+        $started = microtime(true);
         foreach ([DNS_A, DNS_AAAA] as $type) {
+            if ($type === DNS_AAAA && microtime(true) - $started > self::SLOW_DNS) {
+                break;
+            }
             $records = @dns_get_record($host, $type);
             foreach (is_array($records) ? $records : [] as $r) {
                 $ip = $r['ip'] ?? $r['ipv6'] ?? null;
