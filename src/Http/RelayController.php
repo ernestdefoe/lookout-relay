@@ -71,6 +71,7 @@ final class RelayController implements RequestHandlerInterface
 
             return self::refused();
         }
+
         try {
             $result = $this->fetcher->fetch($url, ($job['method'] ?? 'GET') === 'HEAD' ? 'HEAD' : 'GET');
         } finally {
