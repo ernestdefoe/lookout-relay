@@ -50,6 +50,7 @@ export default [
         setting: 'ernestdefoe-lookout-relay.country',
         type: 'text',
         placeholder: 'DE',
+        maxlength: 2,
         label: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.country'),
         help: app.translator.trans('ernestdefoe-lookout-relay.admin.settings.country_help'),
       }),
